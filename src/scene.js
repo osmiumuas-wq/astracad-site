@@ -28,8 +28,22 @@ export const S = {
   intro: 0,
 };
 
-const GEAR = { z: 48, pitchR: 1.6 };
-GEAR.m = GEAR.pitchR / (GEAR.z / 2);
+/* Real-world parameters (mm) → normalised visual geometry. The part is always
+ * drawn with a 1.6-unit pitch radius; everything else keeps true proportions. */
+export const GEAR_DEFAULT = { z: 48, mm: 2, bore: 20, face: 14, holes: 6 };
+function visual(p) {
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const pcd = p.z * p.mm;
+  const pitchR = 1.6, m = pitchR / (p.z / 2);
+  const rimIn = pitchR - 1.25 * m - Math.max(0.12, 2.2 * m);
+  const boreV = clamp(pitchR * p.bore / pcd, 0.08, rimIn * 0.42);
+  const hubR = clamp(boreV * 2.6, boreV + 0.14, rimIn * 0.62);
+  const ringR = (hubR + rimIn) / 2;
+  const n = Math.round(p.holes);
+  const holeR = n ? Math.max(0, Math.min((rimIn - hubR) / 2 - 0.07, ringR * Math.sin(Math.PI / n) - 0.06, 0.32)) : 0;
+  const depth = clamp((p.face / pcd) * 3.0, 0.12, 0.95);
+  return { ...p, pcd, pitchR, m, rimIn, boreV, hubR, ringR, n: holeR > 0.03 ? n : 0, holeR, depth };
+}
 
 /* ---------------------------- GLSL bits ---------------------------- */
 const NOISE = /* glsl */ `
@@ -99,8 +113,8 @@ function circlePath(r, cx = 0, cy = 0, seg = 64, cw = false) {
   return p;
 }
 
-function gearShape() {
-  const { z, pitchR, m } = GEAR;
+function gearShape(V) {
+  const { z, pitchR, m } = V;
   const ro = pitchR + m, rf = pitchR - 1.25 * m, rb = pitchR - 0.2 * m;
   const s = new THREE.Shape();
   const P = (Math.PI * 2) / z;
@@ -117,34 +131,33 @@ function gearShape() {
     }
   }
   s.closePath();
-  s.holes.push(circlePath(1.34, 0, 0, 128, true));
+  s.holes.push(circlePath(V.rimIn, 0, 0, 128, true));
   return s;
 }
 
-function webShape() {
+function disc(r, seg) {
   const s = new THREE.Shape();
-  const r = 1.38;
-  for (let i = 0; i <= 128; i++) {
-    const a = (i / 128) * Math.PI * 2;
+  for (let i = 0; i <= seg; i++) {
+    const a = (i / seg) * Math.PI * 2;
     i === 0 ? s.moveTo(Math.cos(a) * r, Math.sin(a) * r) : s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
-    s.holes.push(circlePath(0.27, Math.cos(a) * 0.98, Math.sin(a) * 0.98, 48, true));
-  }
-  s.holes.push(circlePath(0.5, 0, 0, 64, true));
   return s;
 }
 
-function hubShape() {
-  const s = new THREE.Shape();
-  const r = 0.56;
-  for (let i = 0; i <= 96; i++) {
-    const a = (i / 96) * Math.PI * 2;
-    i === 0 ? s.moveTo(Math.cos(a) * r, Math.sin(a) * r) : s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+function webShape(V) {
+  const s = disc(V.rimIn + 0.04, 128);
+  for (let k = 0; k < V.n; k++) {
+    const a = (k / V.n) * Math.PI * 2 + Math.PI / V.n;
+    s.holes.push(circlePath(V.holeR, Math.cos(a) * V.ringR, Math.sin(a) * V.ringR, 48, true));
   }
+  s.holes.push(circlePath(V.hubR - 0.06, 0, 0, 64, true));
+  return s;
+}
+
+function hubShape(V) {
+  const s = disc(V.hubR, 96);
   // bore with keyway
-  const b = 0.2, kw = 0.065, kh = 0.075;
+  const b = V.boreV, kw = b * 0.32, kh = b * 0.37;
   const hole = new THREE.Path();
   const a0 = Math.asin(kw / b);
   hole.moveTo(kw, Math.cos(a0) * b);
@@ -168,79 +181,83 @@ function extrude(shape, depth, bevel = 0.025, curve = 24) {
   return g;
 }
 
+// [geometry, edge-source geometry, edge angle, z offset] per part, in a fixed order
+function partGeometries(V) {
+  const d = V.depth;
+  const shaft = new THREE.CylinderGeometry(V.boreV * 0.975, V.boreV * 0.975, Math.max(1.9, d * 3), 64, 1);
+  shaft.rotateX(Math.PI / 2);
+  const key = new THREE.BoxGeometry(V.boreV * 0.6, V.boreV * 0.62, d * 1.36);
+  key.translate(0, V.boreV + V.boreV * 0.18, 0);
+  const collar = new THREE.TorusGeometry(V.boreV * 1.5, Math.max(0.03, V.boreV * 0.22), 24, 96);
+  const collar2 = collar.clone();
+  return [
+    [extrude(gearShape(V), d, 0.02, 12), extrude(gearShape(V), d + 0.04, 0, 12), 30, 0],
+    [extrude(webShape(V), d * 0.36, 0.02, 24), extrude(webShape(V), d * 0.36 + 0.04, 0, 24), 28, 0],
+    [extrude(hubShape(V), d * 1.4, 0.03, 32), extrude(hubShape(V), d * 1.4 + 0.06, 0, 32), 28, 0],
+    [shaft, shaft, 40, 0],
+    [key, key, 28, 0],
+    [collar, collar, 40, d * 0.82],
+    [collar2, collar2, 40, -d * 0.82],
+  ];
+}
+
 function buildPart(uniforms) {
   const mat = makePartMaterial(uniforms);
-  const parts = [];
-  const add = (geo, explodeZ, name, edgeAngle = 28, edgeGeo = geo) => {
-    const mesh = new THREE.Mesh(geo, mat);
-    const edges = new THREE.EdgesGeometry(edgeGeo, edgeAngle);
-    const lines = new THREE.LineSegments(
-      edges,
-      new THREE.LineBasicMaterial({ color: 0x8cc8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
+  const lineMat = () => new THREE.LineBasicMaterial({ color: 0x8cc8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const META = [[0.0, 'rim'], [-1.0, 'web'], [1.05, 'hub'], [2.6, 'shaft'], [1.85, 'key'], [3.4, 'collarF'], [-2.0, 'collarB']];
+  const parts = META.map(([explodeZ, name]) => {
     const g = new THREE.Group();
-    g.add(mesh, lines);
-    g.userData = { explodeZ, name, total: edges.attributes.position.count };
-    parts.push(g);
+    g.add(new THREE.Mesh(new THREE.BufferGeometry(), mat), new THREE.LineSegments(new THREE.BufferGeometry(), lineMat()));
+    g.userData = { explodeZ, name, total: 0 };
     return g;
-  };
-
-  // edges come from sharp (unbevelled) twins so outlines survive the angle threshold
-  add(extrude(gearShape(), 0.44, 0.02, 12), 0.0, 'rim', 30, extrude(gearShape(), 0.48, 0, 12));
-  add(extrude(webShape(), 0.16, 0.02, 24), -1.0, 'web', 28, extrude(webShape(), 0.2, 0, 24));
-  add(extrude(hubShape(), 0.62, 0.03, 32), 1.05, 'hub', 28, extrude(hubShape(), 0.68, 0, 32));
-
-  // shaft
-  const shaft = new THREE.CylinderGeometry(0.195, 0.195, 1.9, 64, 1);
-  shaft.rotateX(Math.PI / 2);
-  add(shaft, 2.6, 'shaft', 40);
-  // key
-  const key = new THREE.BoxGeometry(0.12, 0.13, 0.6);
-  key.translate(0, 0.235, 0);
-  add(key, 1.85, 'key');
-  // retaining collars
-  const collar = new THREE.TorusGeometry(0.3, 0.045, 24, 96);
-  const c1 = add(collar, 3.4, 'collarF', 40);
-  c1.children.forEach((c) => (c.position.z = 0.36));
-  const c2 = add(collar.clone(), -2.0, 'collarB', 40);
-  c2.children.forEach((c) => (c.position.z = -0.36));
-
-  return { parts, mat };
+  });
+  function rebuild(V) {
+    partGeometries(V).forEach(([geo, edgeSrc, angle, z], i) => {
+      const [mesh, lines] = parts[i].children;
+      mesh.geometry.dispose(); lines.geometry.dispose();
+      mesh.geometry = geo;
+      lines.geometry = new THREE.EdgesGeometry(edgeSrc, angle);
+      if (edgeSrc !== geo) edgeSrc.dispose();
+      mesh.position.z = z; lines.position.z = z;
+      parts[i].userData.total = lines.geometry.attributes.position.count;
+    });
+  }
+  return { parts, mat, rebuild };
 }
 
 /* ---------------------------- Dimensions --------------------------- */
 function dimLines() {
   const mat = new THREE.LineBasicMaterial({ color: 0xa9d4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  const pts = [];
-  const seg = (a, b) => pts.push(new THREE.Vector3(...a), new THREE.Vector3(...b));
-  const z = 0.32;
-  const R = GEAR.pitchR, top = 2.15;
-  // pitch diameter
-  seg([-R, 0.4, z], [-R, top + 0.1, z]);
-  seg([R, 0.4, z], [R, top + 0.1, z]);
-  seg([-R, top, z], [R, top, z]);
-  const arrow = (x, y, dir) => { seg([x, y, z], [x + dir * 0.12, y + 0.05, z]); seg([x, y, z], [x + dir * 0.12, y - 0.05, z]); };
-  arrow(-R, top, 1); arrow(R, top, -1);
-  // bore
-  seg([-0.2, -0.0, 0.34], [0.2, -0.0, 0.34]);
-  seg([0.2, 0, 0.34], [0.9, -0.95, 0.34]);
-  // face width (along z) under the part
-  const fy = -1.78, fy2 = -2.12;
-  seg([0, fy, -0.22], [0, fy2 - 0.08, -0.22]);
-  seg([0, fy, 0.22], [0, fy2 - 0.08, 0.22]);
-  seg([0, fy2, -0.22], [0, fy2, 0.22]);
-  // tooth callout
-  seg([1.18, 1.18, z], [2.1, 1.65, z]);
-  seg([2.1, 1.65, z], [2.65, 1.65, z]);
-  const geo = new THREE.BufferGeometry().setFromPoints(pts);
-  const lines = new THREE.LineSegments(geo, mat);
-  const anchors = [
-    { p: new THREE.Vector3(0, top + 0.12, z), t: 'Ø 96.00 PCD' },
-    { p: new THREE.Vector3(0.95, -1.05, 0.34), t: 'Ø 20.00 BORE · KEYED' },
-    { p: new THREE.Vector3(0, fy2 - 0.32, 0), t: '14.00 FACE' },
-    { p: new THREE.Vector3(2.68, 1.65, z), t: '48T · m 2.0' },
-  ];
-  return { lines, anchors };
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry(), mat);
+  const anchors = [0, 1, 2, 3].map(() => ({ p: new THREE.Vector3(), t: '' }));
+  function update(V) {
+    const pts = [];
+    const seg = (a, b) => pts.push(new THREE.Vector3(...a), new THREE.Vector3(...b));
+    const z = V.depth / 2 + 0.1;
+    const R = V.pitchR, top = 2.15;
+    seg([-R, 0.4, z], [-R, top + 0.1, z]);
+    seg([R, 0.4, z], [R, top + 0.1, z]);
+    seg([-R, top, z], [R, top, z]);
+    const arrow = (x, y, dir) => { seg([x, y, z], [x + dir * 0.12, y + 0.05, z]); seg([x, y, z], [x + dir * 0.12, y - 0.05, z]); };
+    arrow(-R, top, 1); arrow(R, top, -1);
+    const bz = V.depth * 0.7 + 0.04, b = V.boreV;
+    seg([-b, 0, bz], [b, 0, bz]);
+    seg([b, 0, bz], [0.9, -0.95, bz]);
+    const fy = -1.78, fy2 = -2.12, h = V.depth / 2;
+    seg([0, fy, -h], [0, fy2 - 0.08, -h]);
+    seg([0, fy, h], [0, fy2 - 0.08, h]);
+    seg([0, fy2, -h], [0, fy2, h]);
+    seg([1.18, 1.18, z], [2.1, 1.65, z]);
+    seg([2.1, 1.65, z], [2.65, 1.65, z]);
+    lines.geometry.dispose();
+    lines.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+    const f2 = (v) => v.toFixed(2);
+    anchors[0].p.set(0, top + 0.12, z); anchors[0].t = `Ø ${f2(V.pcd)} PCD`;
+    anchors[1].p.set(0.95, -1.05, bz); anchors[1].t = `Ø ${f2(V.bore)} BORE · KEYED`;
+    anchors[2].p.set(0, fy2 - 0.32, 0); anchors[2].t = `${f2(V.face)} FACE`;
+    anchors[3].p.set(2.68, 1.65, z); anchors[3].t = `${V.z}T · m ${V.mm.toFixed(1)}`;
+  }
+  return { lines, anchors, update };
 }
 
 /* ---------------------------- Background --------------------------- */
@@ -463,7 +480,7 @@ export function createStage(canvas, labelsEl) {
   outer.add(inner);
   scene.add(outer);
 
-  const { parts, mat } = buildPart(U);
+  const { parts, mat, rebuild } = buildPart(U);
   parts.forEach((p) => inner.add(p));
 
   const rings = orbitRings();
@@ -487,13 +504,21 @@ export function createStage(canvas, labelsEl) {
 
   const dims = dimLines();
   outer.add(dims.lines);
-  const labelEls = dims.anchors.map((a) => {
+  const labelEls = dims.anchors.map(() => {
     const el = document.createElement('div');
     el.className = 'dimlabel mono';
-    el.textContent = a.t;
     labelsEl.appendChild(el);
     return el;
   });
+  function setGear(p) {
+    const V = visual({ ...GEAR_DEFAULT, ...p });
+    rebuild(V);
+    dims.update(V);
+    dims.anchors.forEach((a, i) => { labelEls[i].textContent = a.t; labelEls[i]._w = 0; });
+    return V;
+  }
+  setGear(GEAR_DEFAULT);
+  document.fonts?.ready.then(() => labelEls.forEach((el) => { el._w = 0; }));
 
   // composer
   const composer = new EffectComposer(renderer);
@@ -659,7 +684,10 @@ export function createStage(canvas, labelsEl) {
       const k = Math.min(1, Math.max(0, S.dims * 1.6 - i * 0.18));
       if (k <= 0.001) { el.style.opacity = 0; return; }
       tmpV.copy(a.p).applyMatrix4(outer.matrixWorld).project(camera);
-      const x = (tmpV.x * 0.5 + 0.5) * W, y = (-tmpV.y * 0.5 + 0.5) * H;
+      // keep the whole pill on screen (narrow phones clip the right-hand label)
+      if (!el._w) el._w = el.offsetWidth;
+      const half = el._w / 2 + 10;
+      const x = Math.min(W - half, Math.max(half, (tmpV.x * 0.5 + 0.5) * W)), y = (-tmpV.y * 0.5 + 0.5) * H;
       el.style.opacity = k;
       el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -120%) scale(${0.9 + 0.1 * k})`;
     });
@@ -668,5 +696,5 @@ export function createStage(canvas, labelsEl) {
   }
   frame();
 
-  return { renderer, scene, camera, bindDrag };
+  return { renderer, scene, camera, bindDrag, setGear };
 }

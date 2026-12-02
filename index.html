@@ -60,10 +60,17 @@
       <a href="#pipeline">Pipeline</a>
       <a href="#studio">Studio</a>
       <a href="#gallery">Parts</a>
+      <a href="#configure">Try it</a>
       <a href="#verify">Verify</a>
     </nav>
-    <a class="btn btn--pill magnetic" href="#access" data-cursor="Join"><span>Get access</span></a>
+    <div class="nav__end">
+      <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Toggle ambient sound" data-cursor="Sound"><i></i><i></i><i></i><i></i></button>
+      <a class="btn btn--pill magnetic" href="#access" data-cursor="Join"><span>Get access</span></a>
+    </div>
   </header>
+
+  <!-- scroll rail -->
+  <div class="rail" id="rail" aria-hidden="true"><i class="rail__fill" id="railFill"></i></div>
 
   <main id="top">
     <!-- HERO -->
@@ -248,6 +255,28 @@
           <p class="sec-aside">Blueprints drawn from the kinds of requests AstraCAD is built for. Scroll to draw them.</p>
         </header>
         <div class="gallery__track" id="galleryTrack"></div>
+      </div>
+    </section>
+
+    <!-- CONFIGURE (live parametric preview) -->
+    <section class="config" id="configure">
+      <div class="config__panel lg" data-lg="30">
+        <p class="eyebrow mono"><span class="dot"></span> Try the dimension form</p>
+        <h2 class="config__title"><span class="split">Change a number.</span><br><span class="split serif">Watch it rebuild.</span></h2>
+        <p class="config__note">A live parametric preview running in your browser. The same questions drive the real build in SOLIDWORKS.</p>
+        <div class="ctrls" id="ctrls">
+          <div class="ctrl"><label for="c-z"><span>Teeth</span><output class="mono" data-for="z"></output></label><input id="c-z" data-k="z" type="range" min="12" max="96" step="1" value="48" /></div>
+          <div class="ctrl"><label for="c-mm"><span>Module</span><output class="mono" data-for="mm"></output></label><input id="c-mm" data-k="mm" type="range" min="1" max="4" step="0.5" value="2" /></div>
+          <div class="ctrl"><label for="c-bore"><span>Bore Ø</span><output class="mono" data-for="bore"></output></label><input id="c-bore" data-k="bore" type="range" min="6" max="60" step="1" value="20" /></div>
+          <div class="ctrl"><label for="c-face"><span>Face width</span><output class="mono" data-for="face"></output></label><input id="c-face" data-k="face" type="range" min="4" max="40" step="1" value="14" /></div>
+          <div class="ctrl"><label for="c-holes"><span>Lightening holes</span><output class="mono" data-for="holes"></output></label><input id="c-holes" data-k="holes" type="range" min="0" max="10" step="1" value="6" /></div>
+        </div>
+        <div class="config__readout mono" id="readout"></div>
+        <pre class="config__plan mono" id="plan" aria-live="polite"></pre>
+        <div class="config__actions">
+          <button class="btn btn--primary magnetic" type="button" id="cfgRandom" data-cursor="Roll"><span>Surprise me</span></button>
+          <button class="btn btn--ghost lg magnetic" data-lg="26" type="button" id="cfgReset" data-cursor="Reset"><span>Reset</span></button>
+        </div>
       </div>
     </section>
 

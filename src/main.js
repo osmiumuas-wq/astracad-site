@@ -104,12 +104,13 @@ const K = {
   away:     { gx: 2.9, gy: -0.4, gz: -2.6, rx: -0.4, ry: -1.0, metal: 0, scanOn: 0, scanY: 2.4, grid: 0, rings: 0.25, wireAlpha: 0, cz: 8.2, cy: 0, exposure: 0.85, bloom: 0.5, spin: 0.08 },
   studio:   { gx: 0.4, gy: -9, gz: -10, rx: -0.12, ry: 0.45, dissolve: 1, wireAlpha: 0, rings: 0, exposure: 0.75, dust: 0.6, bloom: 0.35 },
   gallery:  { gx: 0, gy: -9, gz: -16, rx: -0.12, ry: 0.4, dissolve: 1, exposure: 0.65, dust: 0.8 },
-  console:  { gx: 0.2, gy: 0, gz: -5, rx: -0.1, ry: 0.25, metal: 0, dissolve: 1, wire: 1, wireAlpha: 0.4, rings: 0.35, scanOn: 0, exposure: 0.9, bloom: 0.6 },
+  config:   { gx: 1.55, gy: -0.05, gz: 0, rx: -0.16, ry: -0.42, scale: 0.78, metal: 0, dissolve: 0, wire: 1, wireAlpha: 0.16, dims: 1, rings: 0.3, grid: 0.3, scanOn: 0, cz: 8.6, cy: 0.1, exposure: 0.95, bloom: 0.5, spin: 0.02, dust: 1 },
+  console:  { gx: 0.2, gy: 0, gz: -5, rx: -0.1, ry: 0.25, scale: 1, metal: 0, dissolve: 1, wire: 1, wireAlpha: 0.4, dims: 0, grid: 0, rings: 0.35, scanOn: 0, exposure: 0.9, bloom: 0.6 },
   console2: { ry: -0.25, wireAlpha: 0.3 },
   finale:   { gx: 0, gy: 0.1, gz: -2.6, rx: -0.42, ry: 0.0, scale: 1.3, metal: 0, dissolve: 0, wireAlpha: 0.08, scanOn: 0, rings: 1, dust: 1, cz: 9.2, cy: 0, exposure: 0.85, bloom: 0.6, spin: 0.12 },
 };
 // resolve each keyframe as a full state, inheriting from the previous one
-const ORDER = ['hero', 'describe', 'plan', 'dim', 'build', 'verify', 'verify2', 'away', 'studio', 'gallery', 'console', 'console2', 'finale'];
+const ORDER = ['hero', 'describe', 'plan', 'dim', 'build', 'verify', 'verify2', 'away', 'studio', 'gallery', 'config', 'console', 'console2', 'finale'];
 const FULL = {};
 ORDER.reduce((prev, k) => (FULL[k] = { ...prev, ...K[k] }), { ...BASE, ...K.hero });
 
@@ -121,8 +122,10 @@ function mobileAdjust(st) {
   }
   const o = { ...st };
   o.gx = st.gx * 0.15;
-  o.gy = st.gy + (st.gz < -1 ? 0 : 0.95);
-  o.scale = st.scale * 0.62;
+  // configurator: panel fills the lower half on phones, so lift and shrink the part
+  const cfgPose = st === FULL.config;
+  o.gy = st.gy + (st.gz < -1 ? 0 : cfgPose ? 1.3 : 0.95);
+  o.scale = st.scale * (cfgPose ? 0.54 : 0.62);
   o.cz = st.cz * 1.12;
   return o;
 }
@@ -150,6 +153,9 @@ function buildMarks() {
     ['away', top('.manifesto') + pinOffset + vh * 0.1],
     ['studio', top('#studio') + vh * 0.2],
     ['gallery', top('#gallery') + vh * 0.1],
+    ['gallery', top('#configure') - vh * 0.95],
+    ['config', top('#configure') - vh * 0.05],
+    ['config', top('#configure') + $('#configure').offsetHeight - vh * 0.95],
     ['console', top('#verify') - vh * 0.25],
     ['console2', top('#verify') + vh * 0.5],
     ['finale', top('#access') - vh * 0.1],
@@ -291,7 +297,7 @@ ScrollTrigger.create({
 });
 
 // section titles
-$$('.sec-title, .finale__title').forEach((t) => {
+$$('.sec-title, .finale__title, .config__title').forEach((t) => {
   gsap.from($$('.ch', t), {
     yPercent: 110, opacity: 0, rotate: 6, duration: 1.2, ease: 'expo.out', stagger: 0.016,
     scrollTrigger: { trigger: t, start: 'top 85%' },
@@ -470,6 +476,153 @@ function spanGradient() {
   });
 }
 addEventListener('resize', () => requestAnimationFrame(spanGradient));
+
+/* ------------------------------ Sound (opt-in) --------------------------- */
+// Synthesised ambience: no audio files. Off until the visitor turns it on.
+const sound = { on: false, ac: null, master: null, filt: null };
+function soundInit() {
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const master = ac.createGain(); master.gain.value = 0;
+  const filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 420; filt.Q.value = 0.8;
+  [55, 82.41, 110, 164.81, 220].forEach((f, i) => {
+    const o = ac.createOscillator();
+    o.type = i % 2 ? 'sawtooth' : 'sine';
+    o.frequency.value = f; o.detune.value = (i - 2) * 5;
+    const g = ac.createGain(); g.gain.value = i % 2 ? 0.035 : 0.1;
+    o.connect(g).connect(filt); o.start();
+  });
+  const lfo = ac.createOscillator(); lfo.frequency.value = 0.06;
+  const lg = ac.createGain(); lg.gain.value = 160;
+  lfo.connect(lg).connect(filt.frequency); lfo.start();
+  filt.connect(master).connect(ac.destination);
+  Object.assign(sound, { ac, master, filt });
+}
+function soundToggle() {
+  sound.on = !sound.on;
+  if (sound.on && !sound.ac) soundInit();
+  const { ac, master } = sound;
+  ac.resume();
+  master.gain.cancelScheduledValues(ac.currentTime);
+  master.gain.setTargetAtTime(sound.on ? 0.32 : 0, ac.currentTime, sound.on ? 0.8 : 0.25);
+  $('#sound').setAttribute('aria-pressed', String(sound.on));
+  document.documentElement.classList.toggle('sound-on', sound.on);
+}
+function tick(freq = 1800, vol = 0.025) {
+  if (!sound.on) return;
+  const { ac } = sound, t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.5, t + 0.06);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.1);
+}
+$('#sound').addEventListener('click', soundToggle);
+document.addEventListener('pointerover', (e) => { if (e.target.closest('a, button')) tick(); });
+lenis.on('scroll', ({ velocity }) => {
+  if (!sound.on) return;
+  sound.filt.frequency.setTargetAtTime(420 + Math.min(Math.abs(velocity) * 60, 1600), sound.ac.currentTime, 0.25);
+});
+
+/* ------------------------------ Configurator ----------------------------- */
+const cfg = { z: 48, mm: 2, bore: 20, face: 14, holes: 6 };
+const DEF = { ...cfg };
+const inputs = $$('#ctrls input');
+const UNITS = { z: '', mm: ' mm', bore: ' mm', face: ' mm', holes: '' };
+const fmt = (k, v) => (k === 'mm' ? v.toFixed(1) : String(Math.round(v))) + UNITS[k];
+let cfgKey = '', cfgRaf = 0;
+function cfgApply() {
+  cfgRaf = 0;
+  const p = { z: Math.round(cfg.z), mm: Math.round(cfg.mm * 2) / 2, bore: Math.round(cfg.bore), face: Math.round(cfg.face), holes: Math.round(cfg.holes) };
+  const key = JSON.stringify(p);
+  inputs.forEach((i) => {
+    const k = i.dataset.k;
+    i.value = p[k];
+    i.style.setProperty('--p', `${((p[k] - i.min) / (i.max - i.min)) * 100}%`);
+    $(`output[data-for="${k}"]`).textContent = fmt(k, p[k]);
+  });
+  if (key === cfgKey) return;
+  cfgKey = key;
+  const V = stage.setGear(p);
+  const pcd = p.z * p.mm, od = pcd + 2 * p.mm;
+  const holeD = V.n ? (V.holeR / V.pitchR) * pcd : 0;
+  const tooBig = p.bore > V.boreV / V.pitchR * pcd + 0.01;
+  $('#readout').innerHTML =
+    `PCD = z × m = <b>${pcd.toFixed(2)}</b> mm &nbsp;·&nbsp; Outside Ø <b>${od.toFixed(2)}</b> mm` +
+    (tooBig ? `<span class="warn">⚠ Bore Ø${p.bore} exceeds what this hub can hold. Strata would stop and ask you.</span>` : '') +
+    (p.holes && !V.n ? `<span class="warn">⚠ No room for lightening holes at this size. Strata would ask to drop them.</span>` : '');
+  const L = [
+    ['Sketch1', `involute profile · z=${p.z} · m=${p.mm.toFixed(1)}`],
+    ['Boss-Extrude1', `face ${p.face.toFixed(2)} mm`],
+    ['Cut-Extrude1', `Ø${p.bore.toFixed(2)} bore + keyway`],
+  ];
+  if (V.n) {
+    L.push(['Cut-Extrude2', `lightening hole Ø${holeD.toFixed(2)} mm`]);
+    L.push(['CirPattern1', `${V.n} × ${(360 / V.n).toFixed(1)}°`]);
+  }
+  L.push(['Fillet1', 'rim and hub edges']);
+  $('#plan').textContent = L.map(([a, b]) => `${a.padEnd(15)}${b}`).join('\n');
+}
+function cfgQueue() { if (!cfgRaf) cfgRaf = requestAnimationFrame(cfgApply); }
+inputs.forEach((i) => i.addEventListener('input', () => {
+  cfg[i.dataset.k] = parseFloat(i.value);
+  tick(900 + parseFloat(i.value) * 12, 0.02);
+  cfgQueue();
+}));
+function cfgTween(to) {
+  gsap.to(cfg, { ...to, duration: 1.4, ease: 'expo.inOut', onUpdate: cfgQueue });
+}
+$('#cfgRandom').addEventListener('click', () => {
+  const r = (a, b, s = 1) => Math.round((a + Math.random() * (b - a)) / s) * s;
+  const z = r(18, 90), mm = r(1, 4, 0.5);
+  cfgTween({ z, mm, bore: Math.min(r(8, 50), Math.round(z * mm * 0.25)), face: r(6, 36), holes: r(0, 9) });
+});
+$('#cfgReset').addEventListener('click', () => cfgTween(DEF));
+cfgApply();
+
+/* ------------------------------- Scramble ------------------------------- */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#·→';
+function scramble(el) {
+  const node = [...el.childNodes].reverse().find((n) => n.nodeType === 3 && n.textContent.trim());
+  if (!node || reduced) return;
+  const final = node.textContent;
+  const o = { p: 0 };
+  gsap.to(o, {
+    p: 1, duration: 0.9, ease: 'power2.out',
+    onUpdate: () => {
+      const n = Math.floor(o.p * final.length);
+      node.textContent = final.slice(0, n) + [...final.slice(n)].map((c) => (c === ' ' ? ' ' : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join('');
+    },
+    onComplete: () => { node.textContent = final; },
+  });
+}
+$$('.eyebrow, .card__tag, .bpcard__head span:last-child').forEach((el) => {
+  if (el.closest('.hero')) return;
+  ScrollTrigger.create({ trigger: el, start: 'top 88%', once: true, onEnter: () => scramble(el) });
+});
+const chObserver = new MutationObserver((ms) => ms.forEach((m) => {
+  if (m.target.classList.contains('is-on')) scramble($('.chapter__n', m.target));
+}));
+chapters.forEach((c) => chObserver.observe(c, { attributes: true, attributeFilter: ['class'] }));
+
+/* ------------------------------ Scroll rail ------------------------------ */
+const railFill = $('#railFill');
+const RAIL = [['#hero', 'Intro'], ['#pipeline', 'Pipeline'], ['#studio', 'Studio'], ['#gallery', 'Parts'], ['#configure', 'Try it'], ['#verify', 'Verify'], ['#access', 'Access']];
+const railTicks = RAIL.map(([sel, label]) => {
+  const b = document.createElement('button');
+  b.className = 'rail__tick'; b.type = 'button'; b.dataset.label = label; b.dataset.cursor = label;
+  b.setAttribute('aria-label', `Jump to ${label}`);
+  b.addEventListener('click', () => lenis.scrollTo(sel === '#hero' ? 0 : $(sel), { duration: 1.8, easing: (x) => 1 - Math.pow(1 - x, 4) }));
+  $('#rail').appendChild(b);
+  return [b, sel];
+});
+function placeRail() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  railTicks.forEach(([b, sel]) => {
+    const y = sel === '#hero' ? 0 : $(sel).getBoundingClientRect().top + scrollY;
+    b.style.top = `${clamp(y / max) * 100}%`;
+  });
+}
+ScrollTrigger.addEventListener('refresh', placeRail);
+lenis.on('scroll', ({ progress }) => { railFill.style.transform = `scaleY(${progress})`; });
 
 /* -------------------------------- Boot ---------------------------------- */
 addEventListener('load', () => ScrollTrigger.refresh());
