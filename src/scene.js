@@ -388,10 +388,10 @@ function studioEnvScene() {
 
 /* ----------------------------- Post FX ----------------------------- */
 const FinalShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uCA: { value: 0.0022 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uCA: { value: 0.0022 }, uStreak: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform float uCA; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform float uCA; uniform float uStreak; varying vec2 vUv;
     float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
       vec2 c = vUv - .5; float d = length(c);
@@ -400,6 +400,18 @@ const FinalShader = {
       col.r = texture2D(tDiffuse, vUv + off).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv - off).b;
+      // anamorphic lens streak: horizontal smear of the brightest highlights
+      if (uStreak > 0.001) {
+        vec3 st = vec3(0.);
+        float px = 9.0 / uRes.x;
+        for (int i = 1; i <= 14; i++) {
+          float fi = float(i); float w = exp(-fi * 0.2);
+          vec3 a = texture2D(tDiffuse, vUv + vec2(fi * px, 0.)).rgb;
+          vec3 b = texture2D(tDiffuse, vUv - vec2(fi * px, 0.)).rgb;
+          st += (max(a - 1.7, 0.) + max(b - 1.7, 0.)) * w;
+        }
+        col += vec3(.42, .66, 1.) * min(dot(st, vec3(.333)) * .1, .35) * uStreak;
+      }
       float vig = smoothstep(1.05, .25, d);
       col *= mix(.55, 1., vig);
       col += (rnd(vUv*uRes + fract(uTime)*100.) - .5) * .018;
@@ -410,7 +422,9 @@ const FinalShader = {
 /* ------------------------------ Stage ------------------------------ */
 export function createStage(canvas, labelsEl) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
-  const PR = Math.min(window.devicePixelRatio || 1, 1.75);
+  let PR = Math.min(window.devicePixelRatio || 1, 1.75);
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  if (coarse) PR = Math.min(PR, 1.5);
   renderer.setPixelRatio(PR);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -513,6 +527,36 @@ export function createStage(canvas, labelsEl) {
     ptr.y = (e.clientY / H) * 2 - 1;
   });
 
+  // drag to spin: a spring pulls the part back to its scripted pose
+  const drag = { on: false, lx: 0, ly: 0, ry: 0, rx: 0, vy: 0, vx: 0 };
+  function bindDrag(el) {
+    el.addEventListener('pointerdown', (e) => {
+      drag.on = true; drag.lx = e.clientX; drag.ly = e.clientY;
+      el.setPointerCapture?.(e.pointerId);
+      document.documentElement.classList.add('is-dragging');
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!drag.on) return;
+      drag.vy += (e.clientX - drag.lx) * 0.0016;
+      drag.vx += (e.clientY - drag.ly) * 0.0011;
+      drag.lx = e.clientX; drag.ly = e.clientY;
+    });
+    const up = () => { drag.on = false; document.documentElement.classList.remove('is-dragging'); };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+
+  // adaptive quality: drop resolution and lens effects if the GPU can't hold ~45 fps
+  const perf = { n: 0, acc: 0, tier: 2 };
+  function degrade() {
+    perf.tier--;
+    PR = Math.max(1, PR * 0.75);
+    renderer.setPixelRatio(PR);
+    resize();
+    fin.uniforms.uStreak.value = perf.tier >= 2 ? 1 : 0;
+    if (perf.tier <= 0) { mat.dispersion = 0.01; bloom.enabled = false; }
+  }
+
   const glass = new THREE.Color('#ffffff');
   const steel = new THREE.Color('#a9b2c4');
   const tmpV = new THREE.Vector3();
@@ -525,8 +569,17 @@ export function createStage(canvas, labelsEl) {
   function frame() {
     requestAnimationFrame(frame);
     if (!running) return;
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rawDt = clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
     const t = clock.elapsedTime;
+    if (S.intro > 0.99 && perf.tier > 0) {
+      perf.n++; perf.acc += rawDt;
+      if (perf.n === 90) { if (perf.acc / perf.n > 1 / 42) degrade(); perf.n = 0; perf.acc = 0; }
+    }
+    // drag spring
+    drag.ry += drag.vy; drag.rx += drag.vx;
+    if (!drag.on) { drag.vy += -drag.ry * 0.012; drag.vx += -drag.rx * 0.02; }
+    drag.vy *= 0.9; drag.vx *= 0.88;
 
     ptr.sx += (ptr.x - ptr.sx) * 0.04;
     ptr.sy += (ptr.y - ptr.sy) * 0.04;
@@ -536,7 +589,7 @@ export function createStage(canvas, labelsEl) {
     inner.rotation.z = spinA;
     outer.position.set(S.gx, S.gy + Math.sin(t * 0.6) * 0.06, S.gz);
     const ii = 1 - Math.pow(1 - S.intro, 3);
-    outer.rotation.set(S.rx + ptr.sy * 0.12, S.ry + ptr.sx * 0.18 + (1 - ii) * 1.4, S.rz);
+    outer.rotation.set(S.rx + ptr.sy * 0.12 + drag.rx, S.ry + ptr.sx * 0.18 + (1 - ii) * 1.4 + drag.ry, S.rz);
     outer.scale.setScalar(S.scale * (0.55 + 0.45 * ii));
 
     const ease = (x) => x * x * (3 - 2 * x);
@@ -615,5 +668,5 @@ export function createStage(canvas, labelsEl) {
   }
   frame();
 
-  return { renderer, scene, camera };
+  return { renderer, scene, camera, bindDrag };
 }

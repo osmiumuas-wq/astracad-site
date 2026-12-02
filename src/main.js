@@ -70,7 +70,9 @@ track.innerHTML = BLUEPRINTS.map((b, i) => `
   </article>`;
 
 /* --------------------------------- Stage -------------------------------- */
-createStage($('#stage'), $('#labels'));
+const stage = createStage($('#stage'), $('#labels'));
+stage.bindDrag($('#heroDrag'));
+const STILL = /[?&]still\b/.test(location.search); // poster/OG capture mode: skip the intro
 initLiquidGlass();
 
 /* --------------------------------- Lenis -------------------------------- */
@@ -97,7 +99,7 @@ const K = {
   plan:     { gx: 1.35, gy: 0.1, rx: -0.36, ry: -0.8, dissolve: 1, wire: 1, wireAlpha: 0.95, explode: 1, grid: 1, rings: 0, cz: 10.2, cy: 0.9, ly: 0, spin: 0.03, bloom: 0.85 },
   dim:      { gx: 0.8, gy: 0.05, scale: 0.8, rx: -0.06, ry: -0.14, dissolve: 1, wire: 1, wireAlpha: 0.7, explode: 0, grid: 0.55, dims: 1, rings: 0, cz: 8.6, cy: 0.2, spin: 0, bloom: 0.8 },
   build:    { gx: 1.55, gy: 0.05, scale: 1, rx: -0.32, ry: -0.72, dissolve: 0, wire: 1, wireAlpha: 0.12, explode: 0, grid: 0.25, dims: 0, metal: 1, rings: 0.25, cz: 7.8, cy: 0, spin: 0.2, bloom: 0.45, exposure: 1.06 },
-  verify:   { gx: 1.5, gy: 0.0, rx: -0.12, ry: -0.3, metal: 1, wireAlpha: 0.05, grid: 0.2, rings: 0.6, scanOn: 1, scanY: -2.2, cz: 8.1, spin: 0.05, bloom: 0.45 },
+  verify:   { gx: 1.5, gy: 0.0, rx: -0.24, ry: -0.55, metal: 1, wireAlpha: 0.05, grid: 0.2, rings: 0.6, scanOn: 1, scanY: -2.2, cz: 8.1, spin: 0.05, bloom: 0.4, exposure: 0.86 },
   verify2:  { scanY: 2.3, scanOn: 1 },
   away:     { gx: 2.9, gy: -0.4, gz: -2.6, rx: -0.4, ry: -1.0, metal: 0, scanOn: 0, scanY: 2.4, grid: 0, rings: 0.25, wireAlpha: 0, cz: 8.2, cy: 0, exposure: 0.85, bloom: 0.5, spin: 0.08 },
   studio:   { gx: 0.4, gy: -9, gz: -10, rx: -0.12, ry: 0.45, dissolve: 1, wireAlpha: 0, rings: 0, exposure: 0.75, dust: 0.6, bloom: 0.35 },
@@ -119,7 +121,7 @@ function mobileAdjust(st) {
   }
   const o = { ...st };
   o.gx = st.gx * 0.15;
-  o.gy = st.gy + (st.gz < -1 ? 0 : 1.15);
+  o.gy = st.gy + (st.gz < -1 ? 0 : 0.95);
   o.scale = st.scale * 0.62;
   o.cz = st.cz * 1.12;
   return o;
@@ -177,6 +179,11 @@ gsap.ticker.add(() => {
 
 /* ------------------------------ Pipeline UI ----------------------------- */
 const chapters = $$('.chapter');
+const pin = $('.pipeline__pin');
+const bignums = $$('.bignums span');
+const tcEl = $('#timecode'), sceneEl = $('#hudScene');
+const SCENES = ['DESCRIBE', 'PLAN', 'DIMENSION', 'BUILD', 'VERIFY'];
+const pad = (n) => String(n).padStart(2, '0');
 const dimform = $('#dimform'), checks = $('#checks'), bar = $('#pipeBar');
 let activeCh = -1;
 ScrollTrigger.create({
@@ -184,10 +191,16 @@ ScrollTrigger.create({
   onUpdate(self) {
     const p = self.progress;
     bar.style.transform = `scaleX(${p})`;
+    pin.classList.toggle('is-film', p > 0.002 && p < 0.998);
+    document.documentElement.classList.toggle('in-film', p > 0.002 && p < 0.998);
+    const frames = Math.floor(p * 48 * 24);
+    tcEl.textContent = `00:00:${pad(Math.floor(frames / 24))}:${pad(frames % 24)}`;
     const ci = p < 0.2 ? 0 : p < 0.4 ? 1 : p < 0.6 ? 2 : p < 0.78 ? 3 : 4;
     if (ci !== activeCh) {
       activeCh = ci;
       chapters.forEach((c, i) => c.classList.toggle('is-on', i === ci));
+      bignums.forEach((c, i) => c.classList.toggle('is-on', i === ci));
+      sceneEl.textContent = `SC ${pad(ci + 1)} · ${SCENES[ci]}`;
       dimform.classList.toggle('is-on', ci === 2);
       checks.classList.toggle('is-on', ci === 4);
     }
@@ -200,9 +213,18 @@ ScrollTrigger.create({
 
 /* -------------------------------- Intro --------------------------------- */
 function intro() {
+  if (STILL) {
+    $('#loader').style.display = 'none';
+    S.intro = 1; introDone = true; lenis.start();
+    $('#typed').textContent = PROMPTS[0];
+    return;
+  }
   const count = $('#loaderCount');
   const o = { v: 0 };
   const tl = gsap.timeline();
+  tl.from('.loader__word span', { yPercent: 120, opacity: 0, duration: 1, stagger: 0.05, ease: 'expo.out' }, 0)
+    .fromTo('.loader__mark path', { strokeDashoffset: 120 }, { strokeDashoffset: 0, duration: 1.8, ease: 'power2.inOut', stagger: 0.25 }, 0)
+    .to('.loader__mark path:first-child', { fillOpacity: 1, duration: 0.6, ease: 'power2.out' }, 1.5);
   tl.to(o, {
     v: 100, duration: reduced ? 0.2 : 2.1, ease: 'power2.inOut',
     onUpdate: () => {
@@ -211,6 +233,7 @@ function intro() {
     },
   })
     .to('.loader__bars i', { scaleY: 0, stagger: 0.05, duration: 0.5, ease: 'power3.in' }, '-=0.2')
+    .to('.loader__word span', { yPercent: -120, opacity: 0, duration: 0.6, stagger: 0.03, ease: 'expo.in' }, '<')
     .to('#loader', { clipPath: 'inset(0 0 100% 0)', duration: 1.1, ease: 'expo.inOut' }, '-=0.15')
     .add(() => { $('#loader').style.display = 'none'; })
     .to(S, { intro: 1, duration: 2.6, ease: 'power3.out' }, '-=0.9')
@@ -361,6 +384,13 @@ $$('.tilt').forEach((card) => {
   card.addEventListener('pointerleave', () => gsap.to(card, { rotateX: 0, rotateY: 0, duration: 1, ease: 'elastic.out(1, .5)' }));
 });
 
+// edge light position for gallery cards
+$$('.bpcard').forEach((card) => card.addEventListener('pointermove', (e) => {
+  const r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  card.style.setProperty('--my', `${e.clientY - r.top}px`);
+}));
+
 // magnetic buttons
 if (finePointer) $$('.magnetic').forEach((m) => {
   m.addEventListener('pointermove', (e) => {
@@ -404,6 +434,43 @@ $('#signup').addEventListener('submit', (e) => {
   inp.value = '';
 });
 
+/* ------------------------------ Nav pill -------------------------------- */
+const navPill = $('.nav__pill');
+const navLinks = $$('.nav__links a');
+let navActive = null;
+function movePill(a) {
+  if (!a) { navPill.style.opacity = '0'; return; }
+  navPill.style.opacity = '1';
+  navPill.style.width = `${a.offsetWidth}px`;
+  navPill.style.transform = `translateX(${a.offsetLeft}px)`;
+}
+navLinks.forEach((a) => {
+  a.addEventListener('pointerenter', () => movePill(a));
+  ScrollTrigger.create({
+    trigger: $(a.getAttribute('href')), start: 'top 55%', end: 'bottom 55%',
+    onToggle: (self) => {
+      a.classList.toggle('is-active', self.isActive);
+      if (self.isActive) navActive = a;
+      else if (navActive === a) navActive = null;
+      movePill(navActive);
+    },
+  });
+});
+$('.nav__links').addEventListener('pointerleave', () => movePill(navActive));
+
+/* ------------------------- Flowing serif gradient ------------------------ */
+// each glyph samples one shared gradient sized to its whole phrase
+function spanGradient() {
+  $$('.split.serif').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    $$('.ch', el).forEach((c) => {
+      c.style.setProperty('--gx', `${c.getBoundingClientRect().left - r.left}px`);
+      c.style.setProperty('--gw', `${r.width || 1}px`);
+    });
+  });
+}
+addEventListener('resize', () => requestAnimationFrame(spanGradient));
+
 /* -------------------------------- Boot ---------------------------------- */
 addEventListener('load', () => ScrollTrigger.refresh());
-document.fonts.ready.then(() => { ScrollTrigger.refresh(); buildMarks(); intro(); });
+document.fonts.ready.then(() => { spanGradient(); ScrollTrigger.refresh(); buildMarks(); intro(); });

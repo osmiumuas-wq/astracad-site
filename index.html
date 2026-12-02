@@ -7,6 +7,21 @@
   <meta name="description" content="AstraCAD turns a sentence into a dimensioned, feature-native SOLIDWORKS model. Planned by a local model that asks for every dimension, built in the real kernel, verified before you see it." />
   <meta name="theme-color" content="#05070f" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="AstraCAD" />
+  <meta property="og:title" content="AstraCAD — Say it. It's engineered." />
+  <meta property="og:description" content="One sentence in, a dimensioned, feature-native SOLIDWORKS part out. Planned on your own GPU, built in the real kernel, verified before handoff." />
+  <meta property="og:url" content="https://osmiumuas-wq.github.io/astracad-site/" />
+  <meta property="og:image" content="https://osmiumuas-wq.github.io/astracad-site/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="AstraCAD: a glass spur gear beside the headline Say it. It's engineered." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AstraCAD — Say it. It's engineered." />
+  <meta name="twitter:description" content="One sentence in, a dimensioned, feature-native SOLIDWORKS part out." />
+  <meta name="twitter:image" content="https://osmiumuas-wq.github.io/astracad-site/og.jpg" />
+  <link rel="canonical" href="https://osmiumuas-wq.github.io/astracad-site/" />
 </head>
 <body>
   <!-- SVG defs: liquid-glass filters are injected here at runtime -->
@@ -14,7 +29,11 @@
 
   <!-- Preloader -->
   <div class="loader" id="loader" aria-hidden="true">
-    <div class="loader__ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" /><circle class="loader__arc" cx="60" cy="60" r="54" /></svg></div>
+    <div class="loader__ring">
+      <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" /><circle class="loader__arc" cx="60" cy="60" r="54" /></svg>
+      <svg class="loader__mark" viewBox="0 0 32 32"><path d="M16 2 L29 27 H22.5 L16 14 L9.5 27 H3 Z"/><path d="M11.6 22 H20.4"/></svg>
+    </div>
+    <div class="loader__word" aria-hidden="true"><span>A</span><span>S</span><span>T</span><span>R</span><span>A</span><span>C</span><span>A</span><span>D</span></div>
     <div class="loader__meta">
       <span class="mono">ASTRACAD / INITIALISING KERNEL</span>
       <span class="loader__count mono" id="loaderCount">000</span>
@@ -37,6 +56,7 @@
       <span>AstraCAD</span>
     </a>
     <nav class="nav__links" aria-label="Primary">
+      <span class="nav__pill" aria-hidden="true"></span>
       <a href="#pipeline">Pipeline</a>
       <a href="#studio">Studio</a>
       <a href="#gallery">Parts</a>
@@ -48,6 +68,7 @@
   <main id="top">
     <!-- HERO -->
     <section class="hero" id="hero">
+      <div class="hero__drag" id="heroDrag" data-cursor="Drag" aria-hidden="true"></div>
       <div class="hero__inner">
         <p class="eyebrow mono reveal-up"><span class="dot"></span> Text&nbsp;→&nbsp;CAD &nbsp;·&nbsp; Native SOLIDWORKS &nbsp;·&nbsp; Runs on your machine</p>
         <h1 class="hero__title">
@@ -88,6 +109,16 @@
     <!-- PIPELINE (pinned cinematic) -->
     <section class="pipeline" id="pipeline">
       <div class="pipeline__pin">
+        <div class="letterbox letterbox--t" aria-hidden="true"></div>
+        <div class="letterbox letterbox--b" aria-hidden="true"></div>
+        <div class="bignums" aria-hidden="true"><span class="is-on">01</span><span>02</span><span>03</span><span>04</span><span>05</span></div>
+        <div class="camhud mono" aria-hidden="true">
+          <i class="camhud__c camhud__c--tl"></i><i class="camhud__c camhud__c--tr"></i><i class="camhud__c camhud__c--bl"></i><i class="camhud__c camhud__c--br"></i>
+          <span class="camhud__rec"><b></b>REC</span>
+          <span class="camhud__tc" id="timecode">00:00:00:00</span>
+          <span class="camhud__lens">35MM · T1.5 · 24 FPS</span>
+          <span class="camhud__scene" id="hudScene">SC 01 · DESCRIBE</span>
+        </div>
         <div class="pipeline__head">
           <p class="eyebrow mono"><span class="dot"></span> The pipeline</p>
           <div class="pipeline__progress"><i id="pipeBar"></i></div>
