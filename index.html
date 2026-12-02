@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AstraCAD — Say it. It's engineered.</title>
+  <meta name="description" content="AstraCAD turns a sentence into a dimensioned, feature-native SOLIDWORKS model. Planned by a local model that asks for every dimension, built in the real kernel, verified before you see it." />
+  <meta name="theme-color" content="#05070f" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <!-- SVG defs: liquid-glass filters are injected here at runtime -->
+  <svg id="lg-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
+
+  <!-- Preloader -->
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader__ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" /><circle class="loader__arc" cx="60" cy="60" r="54" /></svg></div>
+    <div class="loader__meta">
+      <span class="mono">ASTRACAD / INITIALISING KERNEL</span>
+      <span class="loader__count mono" id="loaderCount">000</span>
+    </div>
+    <div class="loader__bars"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <!-- WebGL stage -->
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="labels" id="labels" aria-hidden="true"></div>
+
+  <!-- Cursor -->
+  <div class="cursor" id="cursor" aria-hidden="true"><span class="cursor__dot"></span><span class="cursor__ring"></span><span class="cursor__label mono" id="cursorLabel"></span></div>
+
+  <!-- Nav -->
+  <header class="nav lg" data-lg="22" id="nav">
+    <a class="nav__brand" href="#top" data-cursor="Home">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#bcd6ff"/><stop offset="1" stop-color="#9a8cff"/></linearGradient></defs><path d="M16 2 L29 27 H22.5 L16 14 L9.5 27 H3 Z" fill="url(#mg)"/><path d="M11.6 22 H20.4" stroke="#05070f" stroke-width="2.2"/></svg>
+      <span>AstraCAD</span>
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="#pipeline">Pipeline</a>
+      <a href="#studio">Studio</a>
+      <a href="#gallery">Parts</a>
+      <a href="#verify">Verify</a>
+    </nav>
+    <a class="btn btn--pill magnetic" href="#access" data-cursor="Join"><span>Get access</span></a>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero" id="hero">
+      <div class="hero__inner">
+        <p class="eyebrow mono reveal-up"><span class="dot"></span> Text&nbsp;→&nbsp;CAD &nbsp;·&nbsp; Native SOLIDWORKS &nbsp;·&nbsp; Runs on your machine</p>
+        <h1 class="hero__title">
+          <span class="line"><span class="split">Say it.</span></span>
+          <span class="line"><span class="split serif">It's engineered.</span></span>
+        </h1>
+        <p class="hero__sub reveal-up">AstraCAD turns one sentence into a dimensioned, feature-native SOLIDWORKS model. A local planner asks for every dimension, the real kernel builds it, and a verify loop checks it before you ever see it.</p>
+
+        <div class="prompt lg reveal-up" data-lg="30" id="prompt">
+          <span class="prompt__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z" fill="currentColor"/></svg>
+          </span>
+          <span class="prompt__text"><span id="typed"></span><span class="caret"></span></span>
+          <a class="prompt__go magnetic" href="#pipeline" data-cursor="Build" aria-label="See the pipeline">
+            <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+        <div class="hero__ctas reveal-up">
+          <a class="btn btn--primary magnetic" href="#access" data-cursor="Join"><span>Request early access</span></a>
+          <a class="btn btn--ghost lg magnetic" data-lg="26" href="#pipeline" data-cursor="Watch"><span>Watch it build</span><i class="play"></i></a>
+        </div>
+      </div>
+      <div class="hero__hud mono" aria-hidden="true">
+        <div><span>KERNEL</span><b>SOLIDWORKS 2026</b></div>
+        <div><span>PLANNER</span><b>STRATA · LOCAL GPU</b></div>
+        <div><span>OUTPUT</span><b>.SLDPRT · FEATURE TREE</b></div>
+      </div>
+      <div class="scroll-cue mono" aria-hidden="true"><span>Scroll</span><i></i></div>
+    </section>
+
+    <!-- MARQUEE -->
+    <section class="marquee" aria-label="Highlights">
+      <div class="marquee__track mono">
+        <span>Feature-native, not meshes</span><b>✦</b><span>Every dimension asked, never guessed</span><b>✦</b><span>Planned on your own GPU</span><b>✦</b><span>Built in the real SOLIDWORKS kernel</span><b>✦</b><span>Verified before handoff</span><b>✦</b><span>Edit existing parts in plain language</span><b>✦</b>
+      </div>
+    </section>
+
+    <!-- PIPELINE (pinned cinematic) -->
+    <section class="pipeline" id="pipeline">
+      <div class="pipeline__pin">
+        <div class="pipeline__head">
+          <p class="eyebrow mono"><span class="dot"></span> The pipeline</p>
+          <div class="pipeline__progress"><i id="pipeBar"></i></div>
+        </div>
+        <ol class="chapters" id="chapters">
+          <li class="chapter" data-i="0">
+            <span class="chapter__n mono">01 / Describe</span>
+            <h2>One sentence.<br><em class="serif">No sketching.</em></h2>
+            <p>“Spur gear, 48 teeth, module 2, 6 lightening holes, keyed 20&nbsp;mm bore.” Plain language is the whole interface.</p>
+          </li>
+          <li class="chapter" data-i="1">
+            <span class="chapter__n mono">02 / Plan</span>
+            <h2>A feature tree,<br><em class="serif">drawn before it's built.</em></h2>
+            <p>Strata, the planner running on your GPU, breaks the request into sketches, constraints and features — the same tree an engineer would build by hand.</p>
+          </li>
+          <li class="chapter" data-i="2">
+            <span class="chapter__n mono">03 / Dimension</span>
+            <h2>It asks.<br><em class="serif">It never guesses.</em></h2>
+            <p>Every value that drives the geometry comes back to you as a question, with a sensible default and the reason it matters.</p>
+          </li>
+          <li class="chapter" data-i="3">
+            <span class="chapter__n mono">04 / Build</span>
+            <h2>Real kernel.<br><em class="serif">Real parts.</em></h2>
+            <p>The plan executes inside SOLIDWORKS: extrudes, revolves, fillets, patterns. You get an editable .SLDPRT with history, not a frozen mesh.</p>
+          </li>
+          <li class="chapter" data-i="4">
+            <span class="chapter__n mono">05 / Verify</span>
+            <h2>Checked<br><em class="serif">before handoff.</em></h2>
+            <p>Mass properties, bounding box, feature health and every requested dimension are measured back from the model. Failures loop back to the planner.</p>
+          </li>
+        </ol>
+        <div class="dimform lg" data-lg="24" id="dimform" aria-hidden="true">
+          <div class="dimform__head mono"><span>Strata needs 4 values</span><span class="pill">Plan&nbsp;#A27</span></div>
+          <label><span>Teeth</span><b>48</b></label>
+          <label><span>Module</span><b>2.0 mm</b></label>
+          <label><span>Face width</span><b>14 mm</b></label>
+          <label><span>Bore Ø</span><b>20 mm</b></label>
+          <div class="dimform__ok mono">✓ Confirm &amp; build</div>
+        </div>
+        <div class="checks lg" data-lg="24" id="checks" aria-hidden="true">
+          <div class="mono checks__head">Verify · gear_48t.SLDPRT</div>
+          <div class="check"><i></i>Feature tree rebuilds clean</div>
+          <div class="check"><i></i>Pitch Ø 96.00 mm matches plan</div>
+          <div class="check"><i></i>Bore Ø 20.00 mm matches plan</div>
+          <div class="check"><i></i>6× pattern count matches plan</div>
+          <div class="check"><i></i>Solid body · no open edges</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MANIFESTO -->
+    <section class="manifesto">
+      <p class="manifesto__text" id="manifesto">Most text-to-CAD tools hand you a mesh. AstraCAD hands you a feature tree — sketches, constraints and dimensions you can open, edit and send to the shop floor.</p>
+    </section>
+
+    <!-- STUDIO (bento) -->
+    <section class="studio" id="studio">
+      <header class="sec-head">
+        <p class="eyebrow mono"><span class="dot"></span> The studio</p>
+        <h2 class="sec-title"><span class="split">Engineered like</span> <span class="split serif">an engineer would.</span></h2>
+      </header>
+      <div class="bento">
+        <article class="card lg card--a tilt" data-lg="30">
+          <div class="card__glow"></div>
+          <span class="card__tag mono">Local planner</span>
+          <h3>Your GPU.<br>Your designs.</h3>
+          <p>Strata plans on the graphics card in your workstation and hands the GPU back to SOLIDWORKS when it's time to build. Nothing leaves the machine.</p>
+          <div class="gpu">
+            <div class="gpu__row"><span class="mono">STRATA</span><i style="--w:.78"></i></div>
+            <div class="gpu__row"><span class="mono">SOLIDWORKS</span><i style="--w:.22"></i></div>
+            <div class="gpu__swap mono">⇅ hand-over</div>
+          </div>
+        </article>
+        <article class="card lg card--b tilt" data-lg="30">
+          <div class="card__glow"></div>
+          <span class="card__tag mono">Dimension form</span>
+          <h3>Questions,<br>not assumptions.</h3>
+          <div class="qform">
+            <div class="q"><span>Wing span</span><b>1200 mm</b></div>
+            <div class="q"><span>Root chord</span><b>240 mm</b></div>
+            <div class="q q--active"><span>Taper ratio</span><b>0.6<span class="caret"></span></b></div>
+          </div>
+        </article>
+        <article class="card lg card--c tilt" data-lg="30">
+          <div class="card__glow"></div>
+          <span class="card__tag mono">Feature tree</span>
+          <h3>History you<br>can edit.</h3>
+          <ul class="tree mono">
+            <li><i class="t-s"></i>Sketch1 · Gear profile</li>
+            <li><i class="t-f"></i>Boss-Extrude1 · 14 mm</li>
+            <li><i class="t-s"></i>Sketch2 · Lightening hole</li>
+            <li><i class="t-f"></i>Cut-Extrude1</li>
+            <li><i class="t-p"></i>CirPattern1 · 6×</li>
+            <li><i class="t-f"></i>Fillet1 · R1.5</li>
+          </ul>
+        </article>
+        <article class="card lg card--d tilt" data-lg="30">
+          <div class="card__glow"></div>
+          <span class="card__tag mono">Edit existing</span>
+          <h3>“Make the bore 25&nbsp;mm<br>and add a keyway.”</h3>
+          <p>Open any part and change it in plain language. AstraCAD edits the features that already exist instead of starting over.</p>
+        </article>
+        <article class="card lg card--e tilt" data-lg="30">
+          <div class="card__glow"></div>
+          <span class="card__tag mono">Verify loop</span>
+          <h3>Measured,<br>then trusted.</h3>
+          <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><circle class="ring__v" cx="50" cy="50" r="42"/></svg><span class="mono">PASS</span></div>
+        </article>
+        <article class="card lg card--f tilt" data-lg="30">
+          <div class="card__glow"></div>
+          <span class="card__tag mono">AstraCAD Spatial</span>
+          <h3>Walk around it<br>in mixed reality.</h3>
+          <p>The same parts, life-size on Quest 3 in the browser. Grab, section and review with your team.</p>
+          <a class="link mono" href="https://osmiumuas-wq.github.io/astracad-spatial/" target="_blank" rel="noopener" data-cursor="Open">Open Spatial ↗</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- GALLERY (horizontal) -->
+    <section class="gallery" id="gallery">
+      <div class="gallery__pin">
+        <header class="sec-head sec-head--row">
+          <div>
+            <p class="eyebrow mono"><span class="dot"></span> Anything you can describe</p>
+            <h2 class="sec-title"><span class="split">From prompt</span> <span class="split serif">to part.</span></h2>
+          </div>
+          <p class="sec-aside">Blueprints drawn from the kinds of requests AstraCAD is built for. Scroll to draw them.</p>
+        </header>
+        <div class="gallery__track" id="galleryTrack"></div>
+      </div>
+    </section>
+
+    <!-- VERIFY console -->
+    <section class="verify" id="verify">
+      <div class="verify__grid">
+        <div>
+          <p class="eyebrow mono"><span class="dot"></span> Trust, by construction</p>
+          <h2 class="sec-title"><span class="split">If it can't measure it,</span> <span class="split serif">it says so.</span></h2>
+          <p class="sec-body">Every build ends with a measurement pass against the plan you approved. Anything that doesn't match is named, sent back to the planner, and rebuilt — or reported honestly when it can't be.</p>
+        </div>
+        <div class="console lg" data-lg="26" id="console">
+          <div class="console__bar"><i></i><i></i><i></i><span class="mono">astracad · build log</span></div>
+          <pre class="console__body mono" id="consoleBody"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="finale" id="access">
+      <div class="finale__inner">
+        <p class="eyebrow mono"><span class="dot"></span> Early access</p>
+        <h2 class="finale__title"><span class="split">Describe the part.</span><br><span class="split serif">Keep the feature tree.</span></h2>
+        <form class="signup lg" data-lg="34" id="signup" novalidate>
+          <input type="email" required placeholder="you@studio.com" aria-label="Email address" />
+          <button class="btn btn--primary magnetic" type="submit" data-cursor="Join"><span>Join the list</span></button>
+        </form>
+        <p class="finale__note mono" id="signupNote">Windows · SOLIDWORKS 2026 · NVIDIA GPU with 8 GB recommended</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer__big" aria-hidden="true">ASTRACAD</div>
+    <div class="footer__row mono">
+      <span>© 2026 AstraCAD</span>
+      <span>Built with Three.js · GSAP · Lenis</span>
+      <a href="#top" data-cursor="Top">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
