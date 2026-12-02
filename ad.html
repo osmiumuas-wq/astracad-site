@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AstraCAD Ad</title>
+  <!-- Offline ad renderer. Dev-only: not part of the deployed site.
+       ?t=12.5 freezes on a time; tools/render-ad.mjs steps it frame by frame. -->
+</head>
+<body>
+  <div class="ai"><img id="aiImg" alt="" /></div>
+  <canvas id="stage"></canvas>
+  <div class="labels" id="labels"></div>
+  <div class="vignette"></div>
+
+  <div class="prompt" id="prompt"><span class="prompt__q mono">›</span><span id="promptText"></span><i class="caret"></i></div>
+
+  <div class="card" id="card">
+    <div class="card__head mono"><span class="dot"></span>Strata needs 4 values <em>Plan #A27</em></div>
+    <div class="row"><span>Teeth</span><b class="mono">48</b></div>
+    <div class="row"><span>Module</span><b class="mono">2.0 mm</b></div>
+    <div class="row"><span>Face width</span><b class="mono">14 mm</b></div>
+    <div class="row"><span>Bore Ø</span><b class="mono">20 mm</b></div>
+    <div class="card__btn">✓ Confirm &amp; build</div>
+  </div>
+
+  <div class="card checks" id="checks">
+    <div class="card__head mono"><span class="dot dot--mint"></span>Verify · gear_48t.SLDPRT</div>
+    <div class="chk"><i>✓</i>Feature tree rebuilds clean</div>
+    <div class="chk"><i>✓</i>Pitch Ø 96.00 mm matches plan</div>
+    <div class="chk"><i>✓</i>Bore Ø 20.00 mm matches plan</div>
+    <div class="chk"><i>✓</i>6× pattern count matches plan</div>
+    <div class="chk"><i>✓</i>Solid body · no open edges</div>
+  </div>
+
+  <div class="cap" data-cap="a"><div class="cap__eye mono">AstraCAD</div><div class="cap__t">Every part begins <span class="serif">as a sentence.</span></div></div>
+  <div class="cap" data-cap="b"><div class="cap__eye mono">01 · Describe</div><div class="cap__t">Say what you need.</div></div>
+  <div class="cap" data-cap="c"><div class="cap__eye mono">02 · Dimension</div><div class="cap__t">It asks. <span class="serif">It never guesses.</span></div></div>
+  <div class="cap" data-cap="d"><div class="cap__eye mono">03 · Build</div><div class="cap__t">Feature-native. <span class="serif">Not a mesh.</span></div></div>
+  <div class="cap" data-cap="e"><div class="cap__eye mono">.SLDPRT · Feature tree</div><div class="cap__t">A real part, <span class="serif">history and all.</span></div></div>
+  <div class="cap" data-cap="f"><div class="cap__eye mono">04 · Verify</div><div class="cap__t">Measured <span class="serif">before you see it.</span></div></div>
+  <div class="cap" data-cap="g"><div class="cap__eye mono">Strata · local GPU</div><div class="cap__t">Planned on your machine. <span class="serif">Nothing leaves it.</span></div></div>
+
+  <div class="end" id="end">
+    <div class="end__mark">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#bcd6ff"/><stop offset="1" stop-color="#9a8cff"/></linearGradient></defs><path d="M16 5 L27 26 H21.5 L16 15 L10.5 26 H5 Z" fill="url(#eg)"/><path d="M12.3 21.5 H19.7" stroke="#04060d" stroke-width="2"/></svg>
+      <span class="end__word">AstraCAD</span>
+    </div>
+    <div class="end__tag">Say it. <span class="serif">It's engineered.</span></div>
+    <div class="end__meta mono">Text → CAD · Native SOLIDWORKS · Runs on your machine</div>
+    <div class="end__cta"><span class="end__pill">Early access</span><span class="mono">osmiumuas-wq.github.io/astracad-site</span></div>
+  </div>
+
+  <div class="bar bar--t"></div><div class="bar bar--b"></div>
+  <div class="flash" id="flash"></div>
+  <div class="fade" id="fade"></div>
+  <script type="module" src="/src/ad.js"></script>
+</body>
+</html>

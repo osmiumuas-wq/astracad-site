@@ -95,7 +95,7 @@
         </div>
         <div class="hero__ctas reveal-up">
           <a class="btn btn--primary magnetic" href="#access" data-cursor="Join"><span>Request early access</span></a>
-          <a class="btn btn--ghost lg magnetic" data-lg="26" href="#pipeline" data-cursor="Watch"><span>Watch it build</span><i class="play"></i></a>
+          <a class="btn btn--ghost lg magnetic" id="filmOpen" data-lg="26" href="film/astracad-16x9.mp4" data-cursor="Play"><span>Watch the film</span><i class="play"></i></a>
         </div>
       </div>
       <div class="hero__hud mono" aria-hidden="true">
@@ -317,6 +317,14 @@
       <a href="#top" data-cursor="Top">Back to top ↑</a>
     </div>
   </footer>
+
+  <dialog class="film" id="film" aria-label="AstraCAD film">
+    <div class="film__frame">
+      <video id="filmVideo" playsinline controls preload="none"></video>
+      <button class="film__close" id="filmClose" type="button" aria-label="Close film">✕</button>
+    </div>
+    <p class="film__note mono">30 s · product shots rendered live from the parametric gear · mood shots generated with Wan 2.1</p>
+  </dialog>
 
   <script type="module" src="/src/main.js"></script>
 </body>

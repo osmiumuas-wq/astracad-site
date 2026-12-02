@@ -552,3 +552,24 @@ main, .footer { position: relative; z-index: 2; }
   .config__panel { padding: 24px; }
   .nav__end .sound { width: 40px; height: 40px; }
 }
+
+/* ------------------------------ Film dialog ------------------------------ */
+.film { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: transparent; color: var(--ink); display: none; place-items: center; align-content: center; gap: 14px; overflow: hidden; }
+.film[open] { display: grid; }
+.film::backdrop { background: rgba(2, 3, 8, 0); backdrop-filter: blur(0px); transition: background .45s var(--ease), backdrop-filter .45s var(--ease); }
+.film.is-open::backdrop { background: rgba(2, 3, 8, .82); backdrop-filter: blur(18px) saturate(1.2); }
+.film__frame { position: relative; width: min(92vw, calc((100dvh - 140px) * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden;
+  background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 40px 120px rgba(0,0,0,.6), 0 0 90px rgba(120,150,255,.16);
+  opacity: 0; transform: translateY(24px) scale(.96); transition: opacity .45s var(--ease), transform .6s var(--ease); }
+.film.is-open .film__frame { opacity: 1; transform: none; }
+.film--tall .film__frame { width: min(92vw, calc((100dvh - 120px) * 9 / 16)); aspect-ratio: 9 / 16; }
+.film video { width: 100%; height: 100%; display: block; object-fit: cover; background: #000; }
+.film__close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  color: #fff; font-size: 15px; background: rgba(10, 14, 30, .55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); backdrop-filter: blur(10px); }
+.film__close:hover { background: rgba(40, 50, 90, .7); }
+.film__note { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); text-align: center; padding: 0 16px;
+  opacity: 0; transition: opacity .6s var(--ease) .2s; }
+.film.is-open .film__note { opacity: 1; }
+.has-cursor .film, .has-cursor .film button, .has-cursor .film video { cursor: auto; }
+.has-cursor .film button { cursor: pointer; }

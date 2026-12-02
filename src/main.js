@@ -516,6 +516,44 @@ function tick(freq = 1800, vol = 0.025) {
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.1);
 }
 $('#sound').addEventListener('click', soundToggle);
+
+/* ------------------------------ The film --------------------------------- */
+// 30 s ad in a glass dialog; portrait phones get the 9:16 cut. Ambient sound ducks while it plays.
+const film = $('#film'), filmVideo = $('#filmVideo');
+let filmHadSound = false;
+function filmOpen(e) {
+  e.preventDefault();
+  const tall = matchMedia('(orientation: portrait) and (max-width: 820px)').matches;
+  const base = import.meta.env.BASE_URL;
+  const want = `${base}film/astracad-${tall ? '9x16' : '16x9'}.mp4`;
+  if (!filmVideo.src.endsWith(want)) {
+    filmVideo.src = want;
+    filmVideo.poster = `${base}film/poster-${tall ? '9x16' : '16x9'}.jpg`;
+  }
+  film.classList.toggle('film--tall', tall);
+  filmHadSound = sound.on;
+  if (sound.on) soundToggle();
+  lenis.stop();
+  film.showModal();
+  requestAnimationFrame(() => film.classList.add('is-open'));
+  filmVideo.currentTime = 0;
+  filmVideo.play().catch(() => {});
+}
+function filmClose() {
+  film.classList.remove('is-open');
+  filmVideo.pause();
+  setTimeout(() => film.open && film.close(), 380);
+}
+film.addEventListener('close', () => {
+  filmVideo.pause();
+  film.classList.remove('is-open');
+  lenis.start();
+  if (filmHadSound && !sound.on) soundToggle();
+});
+$('#filmOpen').addEventListener('click', filmOpen);
+$('#filmClose').addEventListener('click', filmClose);
+film.addEventListener('click', (e) => { if (e.target === film) filmClose(); });
+filmVideo.addEventListener('ended', () => setTimeout(filmClose, 900));
 document.addEventListener('pointerover', (e) => { if (e.target.closest('a, button')) tick(); });
 lenis.on('scroll', ({ velocity }) => {
   if (!sound.on) return;

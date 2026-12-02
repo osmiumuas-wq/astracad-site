@@ -437,9 +437,9 @@ const FinalShader = {
 };
 
 /* ------------------------------ Stage ------------------------------ */
-export function createStage(canvas, labelsEl) {
+export function createStage(canvas, labelsEl, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
-  let PR = Math.min(window.devicePixelRatio || 1, 1.75);
+  let PR = opts.pixelRatio || Math.min(window.devicePixelRatio || 1, 1.75);
   const coarse = matchMedia('(pointer: coarse)').matches;
   if (coarse) PR = Math.min(PR, 1.5);
   renderer.setPixelRatio(PR);
@@ -591,13 +591,18 @@ export function createStage(canvas, labelsEl) {
   let running = true;
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) clock.getDelta(); });
 
-  function frame() {
-    requestAnimationFrame(frame);
+  // opts.manual: no rAF loop; the caller advances a fixed clock with step(dt)
+  // so offline capture (the ad renderer) is frame-exact.
+  function loop() {
+    requestAnimationFrame(loop);
     if (!running) return;
     const rawDt = clock.getDelta();
+    frame(rawDt, clock.elapsedTime);
+  }
+  let manualT = 0;
+  function frame(rawDt, t) {
     const dt = Math.min(rawDt, 0.05);
-    const t = clock.elapsedTime;
-    if (S.intro > 0.99 && perf.tier > 0) {
+    if (!opts.manual && S.intro > 0.99 && perf.tier > 0) {
       perf.n++; perf.acc += rawDt;
       if (perf.n === 90) { if (perf.acc / perf.n > 1 / 42) degrade(); perf.n = 0; perf.acc = 0; }
     }
@@ -694,7 +699,8 @@ export function createStage(canvas, labelsEl) {
 
     composer.render();
   }
-  frame();
+  if (opts.manual) frame(1 / 60, 0); else loop();
+  const step = (dt) => { manualT += dt; frame(dt, manualT); };
 
-  return { renderer, scene, camera, bindDrag, setGear };
+  return { renderer, scene, camera, bindDrag, setGear, step };
 }
